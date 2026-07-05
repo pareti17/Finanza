@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="theme-color" content="#ffffff">
+<title>Budget Personale</title>
+<style>
+:root {
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface2: #f2f2f7;
+  --border: rgba(60,60,67,.12);
+  --border-strong: rgba(60,60,67,.22);
+  --text: #000000;
+  --text2: #3c3c43;
+  --text3: #8e8e93;
+  --sep: rgba(60,60,67,.12);
+  --green: #34c759;
+  --green-text: #1a7a36;
+  --green-bg: #e8f8ed;
+  --red: #ff3b30;
+  --red-text: #c0392b;
+  --red-bg: #fff0ef;
+  --blue: #007aff;
+  --blue-text: #0056cc;
+  --blue-bg: #e8f2ff;
+  --gold-text: #7a5200;
+  --gold-bg: #fff8e1;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --nav-h: 83px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface2: #2c2c2e;
+    --border: rgba(255,255,255,.1);
+    --border-strong: rgba(255,255,255,.18);
+    --text: #ffffff;
+    --text2: #ebebf5;
+    --text3: #8e8e93;
+    --sep: rgba(255,255,255,.1);
+    --green: #30d158;
+    --green-text: #30d158;
+    --green-bg: #0d2e16;
+    --red: #ff453a;
+    --red-text: #ff453a;
+    --red-bg: #2e0d0b;
+    --blue: #0a84ff;
+    --blue-text: #0a84ff;
+    --blue-bg: #0a1f3d;
+    --gold-text: #ffd60a;
+    --gold-bg: #2a1e00;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── App shell ─────────────────────────────── */
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+/* ── Header ────────────────────────────────── */
+.header {
+  background: var(--surface);
+  border-bottom: 0.5px solid var(--sep);
+  padding: 12px 16px 10px;
+  flex-shrink: 0;
+}
+.header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.header-title { font-size: 17px; font-weight: 600; letter-spacing: -.3px; }
+.year-pill { font-size: 12px; font-weight: 500; background: var(--blue-bg); color: var(--blue-text); padding: 3px 9px; border-radius: 20px; }
+.save-badge { font-size: 12px; color: var(--text3); display: flex; align-items: center; gap: 4px; }
+.save-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+
+/* Month picker – horizontal scroll */
+.month-scroll { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 2px 0; }
+.month-scroll::-webkit-scrollbar { display: none; }
+.m-chip {
+  flex-shrink: 0;
+  padding: 5px 13px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text3);
+  background: var(--surface2);
+  cursor: pointer;
+  transition: all .12s;
+  border: none;
+  font-family: inherit;
+}
+.m-chip.active { background: var(--blue); color: #fff; }
+.m-chip.annual { color: var(--blue-text); background: var(--blue-bg); }
+.m-chip.annual.active { background: var(--blue); color: #fff; }
+
+/* ── Scrollable content ────────────────────── */
+#content {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 12px calc(var(--nav-h) + var(--safe-bottom) + 8px);
+  background: var(--bg);
+}
+
+/* ── Summary cards ─────────────────────────── */
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.s-card { background: var(--surface); border-radius: var(--radius); padding: 10px 10px 11px; }
+.s-label { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; color: var(--text3); margin-bottom: 3px; }
+.s-value { font-size: 16px; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; }
+.s-value.inc { color: var(--green-text); }
+.s-value.exp { color: var(--red-text); }
+.s-value.pos { color: var(--green-text); }
+.s-value.neg { color: var(--red-text); }
+.s-value.zero { color: var(--text3); }
+
+/* ── Section card ──────────────────────────── */
+.section-card { background: var(--surface); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 12px; }
+
+/* Section header */
+.sec-hdr {
+  display: flex; align-items: center; gap: 10px;
+  padding: 13px 16px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sec-hdr.inc { background: var(--green-bg); }
+.sec-hdr.exp { background: var(--red-bg); }
+.sec-hdr-label { font-size: 15px; font-weight: 600; flex: 1; }
+.sec-hdr.inc .sec-hdr-label { color: var(--green-text); }
+.sec-hdr.exp .sec-hdr-label { color: var(--red-text); }
+.sec-hdr-total { font-size: 15px; font-weight: 600; }
+.sec-hdr.inc .sec-hdr-total { color: var(--green-text); }
+.sec-hdr.exp .sec-hdr-total { color: var(--red-text); }
+.chevron { font-size: 13px; color: var(--text3); transition: transform .2s; display: inline-block; margin-left: 4px; }
+.chevron.open { transform: rotate(180deg); }
+
+/* Category group */
+.cat-group { border-top: 0.5px solid var(--sep); }
+.cat-hdr {
+  display: flex; align-items: center; gap: 8px;
+  padding: 11px 16px;
+  cursor: pointer;
+  background: var(--surface);
+  -webkit-tap-highlight-color: rgba(0,0,0,.04);
+  active-background: var(--bg);
+}
+.cat-icon { font-size: 16px; width: 22px; text-align: center; }
+.cat-name { font-size: 14px; font-weight: 600; color: var(--text2); flex: 1; }
+.cat-total { font-size: 13px; color: var(--text3); }
+
+/* Row items */
+.row-list { background: var(--surface); }
+.row-item {
+  display: flex; align-items: center;
+  padding: 10px 16px 10px 46px;
+  border-top: 0.5px solid var(--sep);
+  gap: 8px;
+  min-height: 52px;
+}
+.row-name {
+  flex: 1; font-size: 14px; color: var(--text);
+  background: transparent; border: none; outline: none;
+  font-family: inherit; min-width: 0;
+  -webkit-appearance: none;
+}
+.row-name:focus { color: var(--blue); }
+.row-amt {
+  width: 90px; text-align: right;
+  font-size: 15px; font-weight: 500;
+  padding: 6px 8px; border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: inherit;
+  -webkit-appearance: none;
+}
+.row-amt:focus { outline: none; border-color: var(--blue); background: var(--surface); }
+.row-del {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: none; background: var(--red-bg);
+  color: var(--red-text); font-size: 18px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+  font-family: inherit;
+}
+
+/* Note – shown below on tap (hidden by default on mobile) */
+.row-note-wrap { padding: 0 16px 8px 46px; display: none; }
+.row-note-wrap.show { display: block; }
+.row-note {
+  width: 100%; font-size: 13px; padding: 6px 8px;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--text3);
+  font-family: inherit; -webkit-appearance: none;
+}
+.row-note:focus { outline: none; border-color: var(--blue); background: var(--surface); }
+
+/* Add row button */
+.add-row-btn {
+  display: flex; align-items: center; gap: 6px;
+  width: 100%; padding: 11px 16px 11px 46px;
+  border-top: 0.5px solid var(--sep);
+  border: none; background: transparent;
+  font-size: 14px; color: var(--blue);
+  font-family: inherit; cursor: pointer;
+  text-align: left;
+}
+
+/* ── Bottom nav ────────────────────────────── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(255,255,255,.85);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-top: 0.5px solid var(--sep);
+  display: flex;
+  padding-bottom: var(--safe-bottom);
+  z-index: 100;
+}
+@media (prefers-color-scheme: dark) {
+  .bottom-nav { background: rgba(28,28,30,.85); }
+}
+.nav-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  padding: 8px 4px 4px;
+  font-size: 10px; font-weight: 500; color: var(--text3);
+  background: transparent; border: none; cursor: pointer;
+  font-family: inherit; gap: 3px;
+  transition: color .1s;
+}
+.nav-btn.active { color: var(--blue); }
+.nav-icon { font-size: 22px; line-height: 1; }
+
+/* ── Annual table ──────────────────────────── */
+.annual-cards { display: flex; flex-direction: column; gap: 10px; }
+.annual-month-card {
+  background: var(--surface); border-radius: var(--radius-lg); overflow: hidden;
+}
+.amc-header {
+  display: flex; align-items: center; padding: 12px 16px;
+  background: var(--surface2); border-bottom: 0.5px solid var(--sep);
+}
+.amc-month { font-size: 15px; font-weight: 600; flex: 1; }
+.amc-saldo { font-size: 15px; font-weight: 700; }
+.amc-saldo.pos { color: var(--green-text); }
+.amc-saldo.neg { color: var(--red-text); }
+.amc-saldo.zero { color: var(--text3); }
+.amc-row { display: flex; padding: 9px 16px; border-bottom: 0.5px solid var(--sep); }
+.amc-row:last-child { border-bottom: none; }
+.amc-rlabel { flex: 1; font-size: 13px; color: var(--text3); }
+.amc-rvalue { font-size: 13px; font-weight: 500; }
+.amc-rvalue.inc { color: var(--green-text); }
+.amc-rvalue.exp { color: var(--red-text); }
+
+/* ── Toast ─────────────────────────────────── */
+.toast {
+  position: fixed; bottom: calc(var(--nav-h) + var(--safe-bottom) + 8px);
+  left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,.8); color: #fff;
+  padding: 8px 18px; border-radius: 20px;
+  font-size: 13px; white-space: nowrap;
+  opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 200;
+}
+.toast.show { opacity: 1; }
+
+/* ── Settings panel ────────────────────────── */
+.settings-wrap { padding: 8px 0; }
+.settings-section { background: var(--surface); border-radius: var(--radius-lg); margin-bottom: 20px; overflow: hidden; }
+.settings-section-title { font-size: 13px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; padding: 12px 16px 6px; }
+.settings-row { display: flex; align-items: center; padding: 13px 16px; border-top: 0.5px solid var(--sep); gap: 12px; }
+.settings-row:first-of-type { border-top: none; }
+.settings-row-label { flex: 1; font-size: 15px; color: var(--text); }
+.settings-row-sub { font-size: 13px; color: var(--text3); }
+.settings-btn {
+  padding: 7px 16px; border-radius: 8px; border: none;
+  font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;
+}
+.settings-btn.danger { background: var(--red-bg); color: var(--red-text); }
+.settings-btn.primary { background: var(--blue); color: #fff; }
+.settings-info { font-size: 13px; color: var(--text3); padding: 8px 16px 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-top">
+      <div style="display:flex;align-items:center;gap:7px">
+        <span class="header-title">Budget</span>
+        <span class="year-pill" id="yr"></span>
+      </div>
+      <div class="save-badge"><span class="save-dot" id="sdot"></span><span id="slbl">Salvato</span></div>
+    </div>
+    <div class="month-scroll" id="month-scroll"></div>
+  </div>
+  <div id="content"></div>
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-monthly" onclick="setTab('monthly')">
+      <span class="nav-icon">📅</span>Mese
+    </button>
+    <button class="nav-btn" id="nav-annual" onclick="setTab('annual')">
+      <span class="nav-icon">📊</span>Anno
+    </button>
+    <button class="nav-btn" id="nav-settings" onclick="setTab('settings')">
+      <span class="nav-icon">⚙️</span>Impostazioni
+    </button>
+  </nav>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const MONTHS=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
+const YEAR=new Date().getFullYear();
+const SK='budget_mobile_v1_'+YEAR;
+
+const CATS_EXP=[
+  {id:'casa',name:'Casa',icon:'🏠',items:['Affitto / Mutuo','Utenze (luce, gas, acqua)','Internet / Telefono','Manutenzione']},
+  {id:'trasp',name:'Trasporti',icon:'🚗',items:['Carburante scooter','Assicurazione / Bollo','Abbonamento trasporti']},
+  {id:'cibo',name:'Spesa & Cibo',icon:'🛒',items:['Supermercato','Ristoranti & Bar','Takeaway / Delivery']},
+  {id:'salute',name:'Salute',icon:'⚕️',items:['Visite mediche','Farmaci','Palestra / Sport']},
+  {id:'lavoro',name:'Lavoro & Studio',icon:'👔',items:['Libri / Corsi / Master','Abbigliamento professionale','Cancelleria']},
+  {id:'svago',name:'Tempo libero',icon:'🎭',items:['Abbonamenti streaming','Svago & Uscite','Viaggi & Vacanze']},
+  {id:'finanza',name:'Finanza',icon:'💳',items:['Rate / Interessi','Investimenti (PAC ETF)','Risparmio']},
+  {id:'altro',name:'Altro',icon:'📦',items:['Regali','Varie']},
+];
+const CATS_INC=[
+  {id:'lavoro',name:'Lavoro',icon:'💼',items:['Compenso netto (prestazione occ.)','Bonus / Tredicesima','Rimborsi spese']},
+  {id:'extra',name:'Extra',icon:'📈',items:['Freelance / Consulenze','Rendite / Investimenti','Altri proventi']},
+];
+
+/* ── State ──────────────────────────────── */
+function makeMonth(){
+  return{
+    exp:Object.fromEntries(CATS_EXP.map(c=>[c.id,c.items.map(i=>({label:i,val:'',note:''}))]) ),
+    inc:Object.fromEntries(CATS_INC.map(c=>[c.id,c.items.map(i=>({label:i,val:'',note:''}))]) ),
+    openExp:{},openInc:{},sExp:true,sInc:true
+  };
+}
+function load(){
+  try{
+    const raw=localStorage.getItem(SK);
+    if(raw){
+      const p=JSON.parse(raw);
+      const months=[];
+      for(let i=0;i<12;i++){
+        const base=makeMonth();
+        const sv=p.months&&p.months[i]?p.months[i]:{};
+        ['exp','inc'].forEach(t=>{
+          const cats=t==='exp'?CATS_EXP:CATS_INC;
+          cats.forEach(c=>{if(sv[t]&&sv[t][c.id])base[t][c.id]=sv[t][c.id];});
+        });
+        base.openExp=sv.openExp||{};base.openInc=sv.openInc||{};
+        base.sExp=sv.sExp!==undefined?sv.sExp:true;
+        base.sInc=sv.sInc!==undefined?sv.sInc:true;
+        months.push(base);
+      }
+      return{month:p.month??new Date().getMonth(),tab:p.tab||'monthly',months};
+    }
+  }catch(e){}
+  return{month:new Date().getMonth(),tab:'monthly',months:Array.from({length:12},makeMonth)};
+}
+function save(){
+  try{localStorage.setItem(SK,JSON.stringify({month:st.month,tab:st.tab,months:st.months}));showSaved();}catch(e){}
+}
+let st=load(),saveT=null;
+function ds(){clearTimeout(saveT);saveT=setTimeout(save,500);}
+
+/* ── Helpers ────────────────────────────── */
+function fmt(n,compact=false){
+  if(n===0||isNaN(n))return'—';
+  const abs=Math.abs(n);
+  let s;
+  if(compact&&abs>=1000) s=(abs/1000).toFixed(1)+'k';
+  else s=abs.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return(n<0?'-':'')+s+' €';
+}
+function pv(s){const n=parseFloat(String(s).replace(',','.'));return isNaN(n)?0:n;}
+function mTot(m,t){
+  const cats=t==='exp'?CATS_EXP:CATS_INC;
+  return cats.reduce((s,c)=>s+(st.months[m][t][c.id]||[]).reduce((a,r)=>a+pv(r.val),0),0);
+}
+function cTot(m,t,id){return(st.months[m][t][id]||[]).reduce((s,r)=>s+pv(r.val),0);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2000);}
+function showSaved(){const d=document.getElementById('sdot');if(d)d.style.background='var(--green)';}
+
+/* ── Tabs ───────────────────────────────── */
+function setTab(tab){
+  st.tab=tab;
+  ['monthly','annual','settings'].forEach(t=>{
+    const b=document.getElementById('nav-'+t);
+    if(b)b.classList.toggle('active',t===tab);
+  });
+  save();render();
+}
+
+/* ── Month chips ────────────────────────── */
+function renderMonthChips(){
+  const wrap=document.getElementById('month-scroll');
+  wrap.innerHTML=MONTHS.map((mn,i)=>
+    `<button class="m-chip${st.tab==='monthly'&&st.month===i?' active':''}" onclick="pickMonth(${i})">${mn}</button>`
+  ).join('');
+  if(st.tab==='monthly'){
+    setTimeout(()=>{
+      const chip=wrap.children[st.month];
+      if(chip)chip.scrollIntoView({inline:'center',behavior:'smooth',block:'nearest'});
+    },50);
+  }
+}
+function pickMonth(i){st.month=i;st.tab='monthly';save();render();}
+
+/* ── Main render ────────────────────────── */
+function render(){
+  document.getElementById('yr').textContent=YEAR;
+  renderMonthChips();
+  const c=document.getElementById('content');
+  if(st.tab==='monthly') renderMonthly(c);
+  else if(st.tab==='annual') renderAnnual(c);
+  else renderSettings(c);
+}
+
+/* ── Monthly view ───────────────────────── */
+function renderMonthly(c){
+  const m=st.month,d=st.months[m];
+  const totI=mTot(m,'inc'),totE=mTot(m,'exp'),sal=totI-totE;
+  const bCls=sal>0?'pos':sal<0?'neg':'zero';
+
+  let h=`<div class="summary-grid">
+    <div class="s-card"><div class="s-label">Entrate</div><div class="s-value inc" id="sv-i">${fmt(totI,true)}</div></div>
+    <div class="s-card"><div class="s-label">Uscite</div><div class="s-value exp" id="sv-e">${fmt(totE,true)}</div></div>
+    <div class="s-card"><div class="s-label">Saldo</div><div class="s-value ${bCls}" id="sv-s">${fmt(sal,true)}</div></div>
+  </div>`;
+
+  function section(type,cats,label,cls){
+    const open=type==='exp'?d.sExp:d.sInc;
+    const tot=mTot(m,type);
+    let s=`<div class="section-card"><div class="sec-hdr ${cls}" data-sec="${type}">
+      <span class="sec-hdr-label">${label}</span>
+      <span class="sec-hdr-total" id="st-${type}">${fmt(tot,true)}</span>
+      <span class="chevron${open?' open':''}">▼</span>
+    </div>`;
+    if(open){
+      cats.forEach(cat=>{
+        const openKey='open'+(type==='exp'?'Exp':'Inc');
+        const co=d[openKey][cat.id]!==false;
+        const ct=cTot(m,type,cat.id);
+        s+=`<div class="cat-group"><div class="cat-hdr" data-cat="${type}|${cat.id}">
+          <span class="cat-icon">${cat.icon}</span>
+          <span class="cat-name">${cat.name}</span>
+          <span class="cat-total" id="ct-${type}-${cat.id}">${ct>0?fmt(ct,true):''}</span>
+          <span class="chevron${co?' open':''}">▼</span>
+        </div>`;
+        if(co){
+          s+=`<div class="row-list">`;
+          (d[type][cat.id]||[]).forEach((row,ri)=>{
+            s+=`<div class="row-item">
+              <input class="row-name" type="text" value="${esc(row.label)}" data-lbl="${type}|${cat.id}|${ri}" autocomplete="off" autocorrect="off" spellcheck="false">
+              <input class="row-amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00" value="${row.val}" data-amt="${type}|${cat.id}|${ri}" autocomplete="off">
+              <button class="row-del" data-del="${type}|${cat.id}|${ri}" aria-label="Elimina">×</button>
+            </div>`;
+          });
+          s+=`<button class="add-row-btn" data-add="${type}|${cat.id}">＋ Aggiungi voce</button>`;
+          s+=`</div>`;
+        }
+        s+=`</div>`;
+      });
+    }
+    s+=`</div>`;
+    return s;
+  }
+
+  h+=section('inc',CATS_INC,'↑ Entrate','inc');
+  h+=section('exp',CATS_EXP,'↓ Uscite','exp');
+  c.innerHTML=h;
+  bindMonthly(m);
+}
+
+function bindMonthly(m){
+  const d=st.months[m];
+  document.querySelectorAll('[data-sec]').forEach(el=>{
+    el.onclick=()=>{
+      const t=el.dataset.sec;
+      if(t==='exp')d.sExp=!d.sExp;else d.sInc=!d.sInc;
+      ds();render();
+    };
+  });
+  document.querySelectorAll('[data-cat]').forEach(el=>{
+    el.onclick=()=>{
+      const[t,id]=el.dataset.cat.split('|');
+      const k='open'+(t==='exp'?'Exp':'Inc');
+      d[k][id]=d[k][id]===false;
+      ds();render();
+    };
+  });
+  document.querySelectorAll('[data-amt]').forEach(inp=>{
+    inp.oninput=()=>{
+      const[t,id,ri]=inp.dataset.amt.split('|');
+      d[t][id][+ri].val=inp.value;
+      updateSummaryLive(m);ds();
+    };
+  });
+  document.querySelectorAll('[data-lbl]').forEach(inp=>{
+    inp.onchange=()=>{
+      const[t,id,ri]=inp.dataset.lbl.split('|');
+      d[t][id][+ri].label=inp.value;ds();
+    };
+  });
+  document.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.onclick=()=>{
+      const[t,id,ri]=btn.dataset.del.split('|');
+      d[t][id].splice(+ri,1);ds();render();
+    };
+  });
+  document.querySelectorAll('[data-add]').forEach(btn=>{
+    btn.onclick=()=>{
+      const[t,id]=btn.dataset.add.split('|');
+      d[t][id].push({label:'Nuova voce',val:'',note:''});
+      ds();render();
+    };
+  });
+}
+
+function updateSummaryLive(m){
+  const totI=mTot(m,'inc'),totE=mTot(m,'exp'),sal=totI-totE;
+  const svi=document.getElementById('sv-i');
+  const sve=document.getElementById('sv-e');
+  const svs=document.getElementById('sv-s');
+  if(svi)svi.textContent=fmt(totI,true);
+  if(sve)sve.textContent=fmt(totE,true);
+  if(svs){svs.textContent=fmt(sal,true);svs.className='s-value '+(sal>0?'pos':sal<0?'neg':'zero');}
+  const sti=document.getElementById('st-inc');
+  const ste=document.getElementById('st-exp');
+  if(sti)sti.textContent=fmt(totI,true);
+  if(ste)ste.textContent=fmt(totE,true);
+  [...CATS_EXP,...CATS_INC].forEach(cat=>{
+    const t=CATS_EXP.includes(cat)?'exp':'inc';
+    const el=document.getElementById(`ct-${t}-${cat.id}`);
+    if(el){const ct=cTot(m,t,cat.id);el.textContent=ct>0?fmt(ct,true):'';}
+  });
+}
+
+/* ── Annual view ────────────────────────── */
+function renderAnnual(c){
+  const annI=Array.from({length:12},(_,m)=>mTot(m,'inc')).reduce((a,b)=>a+b,0);
+  const annE=Array.from({length:12},(_,m)=>mTot(m,'exp')).reduce((a,b)=>a+b,0);
+  const annS=annI-annE;
+  const bCls=annS>0?'pos':annS<0?'neg':'zero';
+
+  let h=`<div class="summary-grid" style="margin-bottom:16px">
+    <div class="s-card"><div class="s-label">Entrate</div><div class="s-value inc">${fmt(annI,true)}</div></div>
+    <div class="s-card"><div class="s-label">Uscite</div><div class="s-value exp">${fmt(annE,true)}</div></div>
+    <div class="s-card"><div class="s-label">Saldo</div><div class="s-value ${bCls}">${fmt(annS,true)}</div></div>
+  </div><div class="annual-cards">`;
+
+  for(let m=0;m<12;m++){
+    const inc=mTot(m,'inc'),exp=mTot(m,'exp'),sal=inc-exp;
+    const sc=sal>0?'pos':sal<0?'neg':'zero';
+    const isEmpty=inc===0&&exp===0;
+    h+=`<div class="annual-month-card">
+      <div class="amc-header">
+        <span class="amc-month">${MONTHS[m]}</span>
+        <span class="amc-saldo ${sc}">${isEmpty?'—':fmt(sal,true)}</span>
+      </div>`;
+    if(!isEmpty){
+      h+=`<div class="amc-row"><span class="amc-rlabel">Entrate</span><span class="amc-rvalue inc">${fmt(inc)}</span></div>
+          <div class="amc-row"><span class="amc-rlabel">Uscite</span><span class="amc-rvalue exp">${fmt(exp)}</span></div>`;
+    }
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  c.innerHTML=h;
+}
+
+/* ── Settings view ──────────────────────── */
+function renderSettings(c){
+  const totalMonths=Array.from({length:12},(_,m)=>mTot(m,'inc')>0||mTot(m,'exp')>0).filter(Boolean).length;
+  c.innerHTML=`<div class="settings-wrap">
+    <div class="settings-section">
+      <div class="settings-section-title">Dati</div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Anno corrente</div><div class="settings-row-sub">${totalMonths} mesi con dati</div></div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Cancella mese corrente</div><div class="settings-row-sub">${MONTHS[st.month]} ${YEAR}</div></div>
+        <button class="settings-btn danger" onclick="resetMonth()">Cancella</button>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Cancella tutto l'anno</div><div class="settings-row-sub">Tutti i 12 mesi</div></div>
+        <button class="settings-btn danger" onclick="resetAll()">Cancella</button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Aggiungi a schermata Home</div>
+      <div class="settings-info">Su Safari: tocca il tasto Condividi ↑ in basso, poi "Aggiungi a schermata Home". L'app si aprirà come una app nativa, senza barra del browser.</div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Informazioni</div>
+      <div class="settings-info">I dati vengono salvati nel browser di questo dispositivo (localStorage). Sono privati e non vengono trasmessi da nessuna parte. Se cancelli i dati del browser, i dati del budget vengono persi.</div>
+    </div>
+  </div>`;
+}
+
+function resetMonth(){
+  if(confirm(`Cancellare tutti i dati di ${MONTHS[st.month]}?`)){
+    st.months[st.month]=makeMonth();save();render();showToast('Mese cancellato');
+  }
+}
+function resetAll(){
+  if(confirm('Cancellare tutti i dati di tutti i mesi? Operazione irreversibile.')){
+    localStorage.removeItem(SK);location.reload();
+  }
+}
+
+render();
+</script>
+</body>
+</html>
